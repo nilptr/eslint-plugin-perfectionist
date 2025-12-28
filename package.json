@@ -54,7 +54,7 @@
     "test:spelling": "cspell \"**/*\"",
     "test:svelte": "svelte-check",
     "test:types": "tsc --noEmit --pretty",
-    "test:unit": "vitest --run --coverage"
+    "test:unit": "vitest --run"
   },
   "dependencies": {
     "@typescript-eslint/utils": "^8.50.1",
