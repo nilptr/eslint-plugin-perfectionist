@@ -33,6 +33,7 @@ import {
   buildCommonJsonSchemas,
   buildRegexJsonSchema,
 } from '../utils/json-schemas/common-json-schemas'
+import { GroupMatcher } from './sort-imports/group-matcher'
 import { validateSideEffectsConfiguration } from './sort-imports/validate-side-effects-configuration'
 import { buildCommonGroupsJsonSchemas } from '../utils/json-schemas/common-groups-json-schemas'
 import { validateCustomSortConfiguration } from '../utils/validate-custom-sort-configuration'
@@ -44,27 +45,21 @@ import { getOptionsWithCleanGroups } from '../utils/get-options-with-clean-group
 import { computeCommonSelectors } from './sort-imports/compute-common-selectors'
 import { isSideEffectOnlyGroup } from './sort-imports/is-side-effect-only-group'
 import { computeDependencyNames } from './sort-imports/compute-dependency-names'
-import { generatePredefinedGroups } from '../utils/generate-predefined-groups'
 import { sortNodesByDependencies } from '../utils/sort-nodes-by-dependencies'
 import { getEslintDisabledLines } from '../utils/get-eslint-disabled-lines'
 import { computeDependencies } from './sort-imports/compute-dependencies'
 import { isSideEffectImport } from './sort-imports/is-side-effect-import'
 import { isNodeEslintDisabled } from '../utils/is-node-eslint-disabled'
-import { doesCustomGroupMatch } from '../utils/does-custom-group-match'
 import { isNodeOnSingleLine } from '../utils/is-node-on-single-line'
 import { computeNodeName } from './sort-imports/compute-node-name'
 import { sortNodesByGroups } from '../utils/sort-nodes-by-groups'
 import { createEslintRule } from '../utils/create-eslint-rule'
 import { reportAllErrors } from '../utils/report-all-errors'
 import { shouldPartition } from '../utils/should-partition'
-import { computeGroup } from '../utils/compute-group'
 import { rangeToDiff } from '../utils/range-to-diff'
 import { getSettings } from '../utils/get-settings'
 import { isSortable } from '../utils/is-sortable'
 import { complete } from '../utils/complete'
-
-/** Cache computed groups by modifiers and selectors for performance. */
-let cachedGroupsByModifiersAndSelectors = new Map<string, string[]>()
 
 const ORDER_ERROR_ID = 'unexpectedImportsOrder'
 const GROUP_ORDER_ERROR_ID = 'unexpectedImportsGroupOrder'
@@ -153,6 +148,8 @@ export default createEslintRule<Options, MessageId>({
     let shouldRegroupSideEffectNodes = flatGroups.has('side-effect')
     let shouldRegroupSideEffectStyleNodes = flatGroups.has('side-effect-style')
 
+    const groupMatcher = new GroupMatcher(options);
+
     function registerNode(
       node:
         | TSESTree.TSImportEqualsDeclaration
@@ -225,10 +222,9 @@ export default createEslintRule<Options, MessageId>({
       }
 
       group ??=
-        computeGroupExceptUnknown({
+        groupMatcher.computeGroup({
           selectors,
           modifiers,
-          options,
           name,
         }) ?? 'unknown'
 
@@ -455,39 +451,6 @@ function sortImportNodes({
       }).length > 0
     )
   }
-}
-
-function computeGroupExceptUnknown({
-  selectors,
-  modifiers,
-  options,
-  name,
-}: {
-  options: Required<Options[number]>
-  selectors: Selector[]
-  modifiers: Modifier[]
-  name: string
-}): string | null {
-  let predefinedGroups = generatePredefinedGroups({
-    cache: cachedGroupsByModifiersAndSelectors,
-    selectors,
-    modifiers,
-  })
-  let computedCustomGroup = computeGroup({
-    customGroupMatcher: customGroup =>
-      doesCustomGroupMatch({
-        elementName: name,
-        customGroup,
-        modifiers,
-        selectors,
-      }),
-    predefinedGroups,
-    options,
-  })
-  if (computedCustomGroup === 'unknown') {
-    return null
-  }
-  return computedCustomGroup
 }
 
 let styleExtensions = [
